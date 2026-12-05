@@ -37,6 +37,7 @@ Automatically opens whitelisted containers (bags/caches/lockboxes, etc.) based o
 ### Debug
 - `/fao debug talents [on|off|toggle|status]`
 - `/fao debug gv [on|off|toggle|status]`
+- `/fao debug trainer [on|off|toggle|status]` — per-character trainer event and service diagnostics
 
 ## Manual open button
 
@@ -56,6 +57,10 @@ The Toggles tab's **Button** control switches **Show ACC/Hide ACC**, saved accou
 When no listed items remain, the item target is cleared and the macro has nothing to use. Each press opens at most one item.
 
 Button entries never enter the automatic opening path, including custom whitelist entries. The manual button is independent of the auto-open toggle. Blizzard's normal item-use restrictions still apply; this does not automatically click, open all items at once, or bypass restrictions.
+
+## Item notes
+
+`fr0z3nUI_AutoOpenXPXN.lua` lists item notes using `ns.note[itemID] = { "Item name", "Note" }`. Item tooltips display these as `Note: ...`. Notes are informational and do not change auto-open behavior.
 
 ## SavedVariables
 - Account: `fr0z3nUI_AutoOpen_Acc`, `fr0z3nUI_AutoOpen_Settings`, `fr0z3nUI_AutoOpen_Timers`, `fr0z3nUI_AutoOpen_UI`

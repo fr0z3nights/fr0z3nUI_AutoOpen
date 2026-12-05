@@ -817,6 +817,9 @@ local function InitSV()
     if type(fr0z3nUI_AutoOpen_CharSettings.debugGreatVault) ~= "boolean" then
         fr0z3nUI_AutoOpen_CharSettings.debugGreatVault = false
     end
+    if type(fr0z3nUI_AutoOpen_CharSettings.debugTrainer) ~= "boolean" then
+        fr0z3nUI_AutoOpen_CharSettings.debugTrainer = false
+    end
 
     -- Debug toggles (account-wide)
     if type(fr0z3nUI_AutoOpen_Settings.debugWatchdogAcc) ~= "boolean" then
@@ -903,6 +906,12 @@ local ToggleFAOOptionsWindow
 -- [ PROFESSION TRAINER AUTO-LEARN ]
 local trainerLearnSeq = 0
 local trainerMissingApiWarned = false
+
+local function TrainerDebug(message)
+    if fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+        Print("Trainer debug: " .. message)
+    end
+end
 
 local function GetTrainerAutoLearnMode()
     if fr0z3nUI_AutoOpen_Settings and fr0z3nUI_AutoOpen_Settings.autoLearnTrainerAccount == true then
@@ -1002,13 +1011,17 @@ local function GetTrainerApi()
                 kind = "legacy",
                 getNum = function() return getNum() end,
                 getInfo = function(i)
-                    -- GetTrainerServiceInfo historically returns multiple values; the 5th is availability.
-                    -- availability is typically "available" / "unavailable" / "used" / etc (locale-dependent).
-                    local _name, _rank, _cat, _expanded, availability = getInfo(i)
-                    local availabilityText = availability
-                    -- Some client variants return the availability string as the 2nd return.
-                    if availabilityText == nil and type(_rank) == "string" then
-                        availabilityText = _rank
+                    local name, second, third, fourth, fifth = getInfo(i)
+                    local availability = third
+                    if type(second) == "string" then
+                        local category = second:lower()
+                        if category == "available" or category == "unavailable" or category == "used" or category == "header" then
+                            availability = second
+                        end
+                    end
+                    if i <= 5 and fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+                        TrainerDebug(string.format("raw #%d name=%s second=%s third=%s fourth=%s fifth=%s",
+                            i, tostring(name), tostring(second), tostring(third), tostring(fourth), tostring(fifth)))
                     end
 
                     local costNum = 0
@@ -1018,7 +1031,7 @@ local function GetTrainerApi()
                         costNum = tonumber(rawCost) or 0
                     end
                     return {
-                        available = availabilityText,
+                        available = availability,
                         moneyCost = costNum,
                     }
                 end,
@@ -1083,9 +1096,9 @@ local function IsServiceAvailable(info)
 end
 
 local function LearnAllTrainerServicesOnce()
-    if not IsTrainerAutoLearnEnabled() then return 0 end
-    if IsTrainerAutoLearnSuppressedByShift() then return 0 end
-    if InCombatLockdown and InCombatLockdown() then return 0 end
+    if not IsTrainerAutoLearnEnabled() then TrainerDebug("pass skipped: trainer is OFF"); return 0 end
+    if IsTrainerAutoLearnSuppressedByShift() then TrainerDebug("pass skipped: Shift held"); return 0 end
+    if InCombatLockdown and InCombatLockdown() then TrainerDebug("pass skipped: in combat"); return 0 end
 
     -- Best-effort: load Blizzard trainer UI if it exists (some builds still keep it separate).
     if _G and type(rawget(_G, "UIParentLoadAddOn")) == "function" and type(rawget(_G, "IsAddOnLoaded")) == "function" then
@@ -1096,6 +1109,9 @@ local function LearnAllTrainerServicesOnce()
 
     local api = GetTrainerApi()
     if not api then
+        TrainerDebug(string.format("no API: global num=%s info=%s type=%s cost=%s buy=%s; C_Trainer=%s C_TrainerUI=%s",
+            type(GetNumTrainerServices), type(GetTrainerServiceInfo), type(GetTrainerServiceType),
+            type(GetTrainerServiceCost), type(BuyTrainerService), type(C_Trainer), type(C_TrainerUI)))
         if not trainerMissingApiWarned then
             trainerMissingApiWarned = true
             print("|cff00ccff[FAO]|r Trainer auto-learn: trainer API unavailable (this NPC may not use trainer services).")
@@ -1107,18 +1123,31 @@ local function LearnAllTrainerServicesOnce()
 
     local learned = 0
     local n = tonumber(api.getNum()) or 0
+    TrainerDebug(string.format("api=%s services=%d money=%s", api.kind, n, tostring(money)))
     for i = 1, n do
         local info = api.getInfo(i)
-        if IsServiceAvailable(info) then
+        local available = IsServiceAvailable(info)
+        if i <= 5 and fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+            TrainerDebug(string.format("service #%d info=%s available=%s type=%s learnable=%s cost=%s accepted=%s",
+                i, type(info), tostring(type(info) == "table" and info.available),
+                tostring(type(info) == "table" and (info.serviceType or info.type)),
+                tostring(type(info) == "table" and info.isLearnable),
+                tostring(type(info) == "table" and (info.moneyCost or info.cost)), tostring(available)))
+        end
+        if available then
             local cost = tonumber((type(info) == "table" and (info.moneyCost or info.cost)) or 0) or 0
             if (not money) or (not cost) or cost <= 0 or (money >= cost) then
+                TrainerDebug(string.format("buy requested #%d cost=%s", i, tostring(cost)))
                 api.buy(i)
                 learned = learned + 1
                 money = (GetMoney and GetMoney()) or money
+            else
+                TrainerDebug(string.format("service #%d skipped: cost=%s money=%s", i, tostring(cost), tostring(money)))
             end
         end
     end
 
+    TrainerDebug("buy requests=" .. tostring(learned))
     return learned
 end
 
@@ -1126,6 +1155,11 @@ local function RequestTrainerAutoLearn()
     trainerLearnSeq = trainerLearnSeq + 1
     local seq = trainerLearnSeq
 
+    if fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+        TrainerDebug(string.format("request mode=%s shift=%s combat=%s timer=%s",
+            GetTrainerAutoLearnMode(), tostring(IsTrainerAutoLearnSuppressedByShift()),
+            tostring(InCombatLockdown and InCombatLockdown()), tostring(C_Timer and type(C_Timer.After) == "function")))
+    end
     if not (C_Timer and C_Timer.After) then return end
     if not IsTrainerAutoLearnEnabled() then return end
     if IsTrainerAutoLearnSuppressedByShift() then
@@ -1136,9 +1170,10 @@ local function RequestTrainerAutoLearn()
 
     local totalLearned = 0
     local function Step(pass)
-        if seq ~= trainerLearnSeq then return end
-        if InCombatLockdown and InCombatLockdown() then return end
+        if seq ~= trainerLearnSeq then TrainerDebug("scheduled pass cancelled"); return end
+        if InCombatLockdown and InCombatLockdown() then TrainerDebug("scheduled pass skipped: in combat"); return end
 
+        TrainerDebug("pass=" .. tostring(pass))
         local learned = LearnAllTrainerServicesOnce()
         if learned and learned > 0 then
             totalLearned = totalLearned + learned
@@ -2162,7 +2197,7 @@ function frame:RunScan(isKick)
                     end
                 end
                 
-                -- Check Whitelist/Custom IDs and Filter via ns.exclude
+                -- Check Whitelist/Custom IDs and Filter via ns.exclude.
                 local hasPeekRule = HasPeekRuleForItemID(id)
                 local wantsPeekByRule = hasPeekRule and ShouldPeekItemID(id)
                 local shouldPeek = allowPeekThisScan and wantsPeekByRule
@@ -2224,6 +2259,7 @@ frame:RegisterEvent('MERCHANT_SHOW'); frame:RegisterEvent('MERCHANT_CLOSED')
 frame:RegisterEvent('TRADE_SHOW'); frame:RegisterEvent('TRADE_CLOSED')
 frame:RegisterEvent('AUCTION_HOUSE_SHOW'); frame:RegisterEvent('AUCTION_HOUSE_CLOSED')
 frame:RegisterEvent('TRAINER_SHOW'); frame:RegisterEvent('TRAINER_UPDATE'); frame:RegisterEvent('TRAINER_CLOSED')
+frame:RegisterEvent('GOSSIP_SHOW')
 frame:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_SHOW'); frame:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_HIDE')
 frame:RegisterEvent('PLAYER_CONTROL_LOST')
 
@@ -2431,17 +2467,25 @@ frame:SetScript('OnEvent', function(self, event, ...)
         if RequestScan then RequestScan(0.3) end
     elseif event == "TRAINER_SHOW" then
         InitSV()
+        TrainerDebug(event)
         trainerMissingApiWarned = false
         RequestTrainerAutoLearn()
     elseif event == "TRAINER_UPDATE" then
         -- Trainer windows can populate lazily; retry a couple times while open.
         InitSV()
+        TrainerDebug(event)
         RequestTrainerAutoLearn()
     elseif event == "TRAINER_CLOSED" then
+        TrainerDebug(event)
         trainerLearnSeq = trainerLearnSeq + 1
+    elseif event == "GOSSIP_SHOW" then
+        TrainerDebug(event)
     elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
         -- Modern UI path: interaction manager can host trainer frames.
         local interactionType = ...
+        if fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+            TrainerDebug(event .. " type=" .. tostring(interactionType) .. " trainer=" .. tostring(IsTrainerInteractionType(interactionType)))
+        end
         if IsTrainerInteractionType(interactionType) then
             InitSV()
             trainerMissingApiWarned = false
@@ -2449,6 +2493,9 @@ frame:SetScript('OnEvent', function(self, event, ...)
         end
     elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
         local interactionType = ...
+        if fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTrainer then
+            TrainerDebug(event .. " type=" .. tostring(interactionType) .. " trainer=" .. tostring(IsTrainerInteractionType(interactionType)))
+        end
         if IsTrainerInteractionType(interactionType) then
             trainerLearnSeq = trainerLearnSeq + 1
         end
@@ -2594,6 +2641,7 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
     if id then
         -- FAO status summary (only show when relevant)
         local isExcludedDb = (ns and ns.exclude and ns.exclude[id]) and true or false
+        local noteEntry = ns and ns.note and ns.note[id]
         local buttonEntry = ns and ns.button and ns.button[id]
         local gearExcluded = ns and ns.gearSlotx and ns.gearSlotx[id]
         local gearNormal = ns and ns.gearSlots and ns.gearSlots[id]
@@ -2628,6 +2676,8 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
             if cacheLevel then
                 statusLine = statusLine .. " / " .. cacheLevel
             end
+        elseif noteEntry then
+            statusLine = "Note: " .. tostring(noteEntry[2] or noteEntry[1] or "Item note")
         elseif isExcludedDb then
             local exclusion = ns.exclude[id]
             local reason = type(exclusion) == "table" and exclusion[2] or nil
@@ -2919,6 +2969,7 @@ SlashCmdList["FAO"] = function(msg)
         print("|cff00ccff[FAO]|r /fao talents       - talent reminder help")
         print("|cff00ccff[FAO]|r /fao debug talents - toggle talent debug output")
         print("|cff00ccff[FAO]|r /fao debug gv      - toggle Great Vault debug output")
+        print("|cff00ccff[FAO]|r /fao debug trainer - toggle trainer debug output")
         return
     end
 
@@ -3059,6 +3110,24 @@ SlashCmdList["FAO"] = function(msg)
         target = target and target:lower() or ""
         state = state and state:lower() or ""
 
+        if target == "trainer" then
+            local cur = fr0z3nUI_AutoOpen_CharSettings.debugTrainer
+            local nextVal = cur
+            if state == "" or state == "toggle" then
+                nextVal = not cur
+            elseif state == "on" or state == "1" or state == "true" then
+                nextVal = true
+            elseif state == "off" or state == "0" or state == "false" then
+                nextVal = false
+            elseif state ~= "status" then
+                Print("Usage: /fao debug trainer [on|off|toggle|status]")
+                return
+            end
+            fr0z3nUI_AutoOpen_CharSettings.debugTrainer = nextVal
+            Print("Trainer debug: " .. (nextVal and "|cff00ff00ON|r" or "|cffff0000OFF|r") .. " (trainer mode: " .. GetTrainerAutoLearnMode() .. ")")
+            return
+        end
+
         if target == "talents" or target == "talent" then
             local cur = (fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.debugTalents) and true or false
             local nextVal = cur
@@ -3106,6 +3175,7 @@ SlashCmdList["FAO"] = function(msg)
 
         print("|cff00ccff[FAO]|r Usage: /fao debug talents [on|off|toggle|status]")
         print("|cff00ccff[FAO]|r Usage: /fao debug gv     [on|off|toggle|status]")
+        print("|cff00ccff[FAO]|r Usage: /fao debug trainer [on|off|toggle|status]")
         return
     end
 

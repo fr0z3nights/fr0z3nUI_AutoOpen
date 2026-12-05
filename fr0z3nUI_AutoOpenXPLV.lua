@@ -8,3 +8,4 @@ ns.levelLocked = ns.levelLocked or {}
 
 -- Expansion 11: The War Within / Midnight
 ns.levelLocked[228361] = { 80, "Seasoned Adventurer's Cache" }
+ns.levelLocked[277283] = { 90, "Aqir Research Satchel" }								--	2026-10-15	Looted
