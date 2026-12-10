@@ -1,8 +1,26 @@
 local _, ns = ...
 ns.button = ns.button or {}
 
-ns.button[280458] = { "Delver's Corroded Pouch of Undercoin",   "Item not Cache" }              -- 2026-08-19 Purchased
+ns.button[280458] = { "Delver's Corroded Pouch of Undercoin",   "Item not Cache" }              	-- 2026-08-19 Purchased
 ns.button[268297] = { "Rattling Bag o'Gold",			        "Item not Cache" }
+
+ns.button[254775] = { "Commendation: The Enlightened",			"Reputation Enlightened" }			--	Timewalking Vendor
+ns.button[254771] = { "Commendation: Death's Advance",			"Reputation Death's Advance" }		--	Timewalking Vendor
+ns.button[254760] = { "Commendation: The Ascended",				"Reputation Kyrian" }				--	Timewalking Vendor
+ns.button[254759] = { "Commendation: The Undying Army",			"Reputation Necrolord" }			--	Timewalking Vendor
+ns.button[254758] = { "Commendation: The Wild Hunt",			"Reputation Night Fae" }			--	Timewalking Vendor
+ns.button[254746] = { "Commendation: Court of Harvesters",		"Reputation Venthyr" }				--	Timewalking Vendor
+
+ns.button[238826] = { "Commendation: The Rejani",				"Reputation The Rejani" }			--	Timewalking Vendor
+ns.button[238827] = { "Commendation: Uldum Accord",				"Reputation Uldum Accord" }			--	Timewalking Vendor
+ns.button[238823] = { "Commendation: Rustbolt Resistance",		"Reputation Rustbolt Resistance" }	--	Timewalking Vendor
+ns.button[238822] = { "Commendation: Tortollan Seekers",		"Reputation Tortollan Seekers" }	--	Timewalking Vendor
+ns.button[238821] = { "Commendation: Champion of Azeroth",		"Reputation Champion of Azeroth" }	--	Timewalking Vendor
+ns.button[238809] = { "Commendation: Waveblade Ankoan",			"Reputation Waveblade Ankoan" }		--	Timewalking Vendor
+ns.button[238806] = { "Commendation: 7th Legion",				"Reputation 7th Legion" }			--	Timewalking Vendor
+ns.button[238805] = { "Commendation: Storm's Wake",				"Reputation Storm's Wake" }			--	Timewalking Vendor
+ns.button[238804] = { "Commendation: Proudmoore Admiralty",		"Reputation Proudmoore Admiralty" }	--	Timewalking Vendor
+ns.button[238803] = { "Commendation: Order of Embers",			"Reputation Order of Embers" }		--	Timewalking Vendor
 
 ns.button[226258] = { "Delver's Pouch of Reagents",				"Item not Cache" }            --
 ns.button[225249] = { "Rattling Bag o'Gold",					"Item not Cache" }            --
