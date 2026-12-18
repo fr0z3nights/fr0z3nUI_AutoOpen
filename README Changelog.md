@@ -4,6 +4,10 @@ Format: `YYYY.MM.DD.NN` (TOC `## Version`) — short summary. Newest at the top.
 
 Discipline: bump TOC `## Version` on every behavior/UI change (sanity check stays meaningful).
 
+## 2026.12.17.01
+- Files: `fr0z3nUI_AutoOpen.lua`, `fr0z3nUI_AutoOpen.toc`, `README.md`, `README Changelog.md`.
+- Pause automatic container opening during taxi flights and resume scanning after control returns.
+
 ## 2026.12.06.03
 - Files: `fr0z3nUI_AutoOpen.lua`, `fr0z3nUI_AutoOpen.toc`, `README Changelog.md`.
 - Fix trainer auto-learn for clients returning availability as the second service-info value; retain support for the older third-value layout.

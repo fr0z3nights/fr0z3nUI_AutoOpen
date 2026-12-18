@@ -247,6 +247,10 @@ local function IsPlayerInVehicleState()
     return false
 end
 
+local function IsPlayerOnTaxi()
+    return UnitOnTaxi and UnitOnTaxi("player")
+end
+
 local function CancelPendingScanTimer()
     if not frame then
         return
@@ -263,6 +267,7 @@ local function IsScanAllowedNow()
     if not IsAutoOpenEnabledNow() then return false, "auto open OFF" end
     if IsPlayerDeadOrGhost() then return false, "dead" end
     if IsPlayerInVehicleState() then return false, "vehicle" end
+    if IsPlayerOnTaxi() then return false, "taxi" end
     RefreshInteractionFlagsFromUI()
     if atBank then return false, "bank" end
     if atMail then return false, "mail" end
@@ -437,14 +442,19 @@ local function GetLootPeekLines()
     return lines
 end
 
-local function StartLootPeekForBagSlot(itemID, bag, slot, hyperlink, displayLink)
+local function StartLootPeekForBagSlot(itemID, bag, slot, hyperlink, displayLink, automatic)
     BeginLootPeek(itemID, hyperlink)
-    PrintDelayed((displayLink or tostring(itemID)) .. " |cffffff00(peek)|r")
 
     local function doOpen()
         if not (frame and type(frame._peekLoot) == "table" and frame._peekLoot.id == itemID) then
             return
         end
+        if automatic and IsPlayerOnTaxi() then
+            frame._peekArmOnWorld = true
+            RestoreLootPeekAutoLoot()
+            return
+        end
+        PrintDelayed((displayLink or tostring(itemID)) .. " |cffffff00(peek)|r")
         SetAutoLootDefaultSafe(false)
         C_Container.UseContainerItem(bag, slot)
         lastOpenTime = (GetTime and GetTime()) or 0
@@ -2135,6 +2145,7 @@ function frame:RunScan(isKick)
     if fr0z3nUI_AutoOpen_CharSettings and fr0z3nUI_AutoOpen_CharSettings.autoOpen == false then return end
     if IsPlayerDeadOrGhost() then return end
     if IsPlayerInVehicleState() then return end
+    if IsPlayerOnTaxi() then return end
     RefreshInteractionFlagsFromUI()
     if atBank or atMail or atMerchant or atTrade or atAuction then return end
     if (InCombatLockdown and InCombatLockdown()) then return end
@@ -2227,7 +2238,7 @@ function frame:RunScan(isKick)
                                 if self then
                                     self._peekArmOnWorld = false
                                 end
-                                StartLootPeekForBagSlot(id, b, s, info.hyperlink, link)
+                                StartLootPeekForBagSlot(id, b, s, info.hyperlink, link, true)
                             else
                                 NoteOpenAttempt(id)
                                 C_Container.UseContainerItem(b, s)
@@ -2261,7 +2272,7 @@ frame:RegisterEvent('AUCTION_HOUSE_SHOW'); frame:RegisterEvent('AUCTION_HOUSE_CL
 frame:RegisterEvent('TRAINER_SHOW'); frame:RegisterEvent('TRAINER_UPDATE'); frame:RegisterEvent('TRAINER_CLOSED')
 frame:RegisterEvent('GOSSIP_SHOW')
 frame:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_SHOW'); frame:RegisterEvent('PLAYER_INTERACTION_MANAGER_FRAME_HIDE')
-frame:RegisterEvent('PLAYER_CONTROL_LOST')
+frame:RegisterEvent('PLAYER_CONTROL_LOST'); frame:RegisterEvent('PLAYER_CONTROL_GAINED')
 
 -- Used to debounce the post-vendor "kick" scan.
 local merchantKickSeq = 0
@@ -2499,7 +2510,7 @@ frame:SetScript('OnEvent', function(self, event, ...)
         if IsTrainerInteractionType(interactionType) then
             trainerLearnSeq = trainerLearnSeq + 1
         end
-    elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_REGEN_ENABLED" then
+    elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_CONTROL_GAINED" then
         RequestScan(0.3)
     elseif event == "PLAYER_CONTROL_LOST" then
         -- UnitOnTaxi isn't reliably true on the same frame control is lost.

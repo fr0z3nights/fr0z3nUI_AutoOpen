@@ -67,5 +67,5 @@ Button entries never enter the automatic opening path, including custom whitelis
 - Character: `fr0z3nUI_AutoOpen_Char`, `fr0z3nUI_AutoOpen_CharSettings`
 
 ## Notes
-- Respects common safety guards (combat lockdown, loot window open, banking/mail/merchant contexts, etc.).
+- Respects common safety guards (combat lockdown, taxi flights, loot window open, banking/mail/merchant contexts, etc.). Auto-opening resumes after landing.
 - Database files load first (per-expansion lists), then the scan engine in `fr0z3nUI_AutoOpen.lua`.
